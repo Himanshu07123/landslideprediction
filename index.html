@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Landslide Prediction</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <button class="menu-toggle" onclick="toggleSidebar()">
+        <i class="fas fa-bars"></i>
+    </button>
+    <div class="overlay" onclick="toggleSidebar()"></div>
+
+    <div class="dashboard">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-brand">
+                <div class="logo-icon"><svg viewBox="0 0 24 24"><path d="M4 20L12 6l8 14H4zm8-10l-5 9h10l-5-9z"/><circle cx="12" cy="16" r="1.5"/></svg></div>
+                <div><h2>Landslide Prediction</h2><div class="brand-subtitle">Risk Analysis System</div></div>
+            </div>
+
+            <ul class="sidebar-nav">
+                <li><a href="/" class="active"><i class="fas fa-th-large"></i><span>Dashboard</span></a></li>
+                <li><a href="/predict"><i class="fas fa-chart-line"></i><span>Predict Risk</span></a></li>
+                <li><a href="/map"><i class="fas fa-map-marked-alt"></i><span>Risk Map</span></a></li>
+                <li><a href="/analytics"><i class="fas fa-chart-pie"></i><span>Analytics</span></a></li>
+                <li><a href="/warning"><i class="fas fa-bell"></i><span>Early Warning</span></a></li>
+                <li><a href="/profile"><i class="fas fa-user-cog"></i><span>Profile</span></a></li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar">{{ username[0]|upper }}</div>
+                    <div class="user-details">
+                        <div class="user-name">{{ username }}</div>
+                        <div class="user-role">Monitor</div>
+                    </div>
+                </div>
+                <button class="sidebar-logout" onclick="fetch('/api/auth/logout',{method:'POST'}).then(()=>location='/login')">
+                    <i class="fas fa-sign-out-alt"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Top Bar -->
+            <div class="topbar">
+                <div class="topbar-left">
+                    <h1 class="page-title">Dashboard</h1>
+                    <span class="page-subtitle">Real-time landslide risk monitoring</span>
+                </div>
+                <div class="topbar-right">
+                    <div class="topbar-search">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="sensorSearch" placeholder="Search locations...">
+                    </div>
+                    <button class="topbar-btn" onclick="refreshData()" title="Refresh">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stats Row -->
+            <div class="stats-row">
+                <div class="stat-card stat-safe">
+                    <div class="stat-icon"><i class="fas fa-shield-alt"></i></div>
+                    <div class="stat-body">
+                        <div class="stat-value" id="safeCount">-</div>
+                        <div class="stat-label">Safe Zones</div>
+                    </div>
+                    <div class="stat-trend positive"><i class="fas fa-check-circle"></i> Stable</div>
+                </div>
+                <div class="stat-card stat-moderate">
+                    <div class="stat-icon"><i class="fas fa-exclamation-circle"></i></div>
+                    <div class="stat-body">
+                        <div class="stat-value" id="moderateCount">-</div>
+                        <div class="stat-label">Moderate Risk</div>
+                    </div>
+                    <div class="stat-trend" id="moderateChange"><i class="fas fa-minus"></i> Watching</div>
+                </div>
+                <div class="stat-card stat-high">
+                    <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                    <div class="stat-body">
+                        <div class="stat-value" id="highCount">-</div>
+                        <div class="stat-label">High Risk</div>
+                    </div>
+                    <div class="stat-trend negative" id="highChange"><i class="fas fa-arrow-up"></i> Alert</div>
+                </div>
+                <div class="stat-card stat-sensors">
+                    <div class="stat-icon"><i class="fas fa-satellite-dish"></i></div>
+                    <div class="stat-body">
+                        <div class="stat-value" id="totalSensors">-</div>
+                        <div class="stat-label">Active Sensors</div>
+                    </div>
+                    <div class="stat-trend positive"><i class="fas fa-signal"></i> Online</div>
+                </div>
+            </div>
+
+            <!-- Quick Actions Strip -->
+            <div class="actions-strip">
+                <a href="/predict" class="action-btn primary"><i class="fas fa-calculator"></i> New Prediction</a>
+                <a href="/map" class="action-btn"><i class="fas fa-map"></i> Risk Map</a>
+                <a href="/warning" class="action-btn"><i class="fas fa-bell"></i> Warning System</a>
+                <a href="/analytics" class="action-btn"><i class="fas fa-chart-bar"></i> Analytics</a>
+                <select id="sortSensors" class="action-select">
+                    <option value="risk">Sort by Risk</option>
+                    <option value="name">Sort by Name</option>
+                    <option value="rainfall">Sort by Rainfall</option>
+                </select>
+            </div>
+
+            <!-- Live Sensor Grid -->
+            <div class="section-header">
+                <h2><i class="fas fa-satellite-dish"></i> Live Sensor Data</h2>
+                <span class="section-badge"><i class="fas fa-clock"></i> Auto-refresh: 60s</span>
+            </div>
+            <div class="sensor-grid" id="sensorGrid">
+                <div class="loading"><div class="spinner"></div></div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="charts-row">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3><i class="fas fa-chart-pie"></i> Risk Distribution</h3>
+                    </div>
+                    <canvas id="riskChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3><i class="fas fa-chart-area"></i> 24h Risk Timeline</h3>
+                    </div>
+                    <canvas id="timelineChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Recent Alerts -->
+            <div class="section-header" style="margin-top:30px">
+                <h2><i class="fas fa-bell"></i> Recent Alerts</h2>
+                <a href="/warning" class="section-link">View All <i class="fas fa-arrow-right"></i></a>
+            </div>
+            <div class="alert-log" id="alertLogList">
+                <div class="alert-log-empty">
+                    <i class="fas fa-bell-slash"></i>
+                    <span>No recent alerts</span>
+                </div>
+            </div>
+
+            <!-- Risk Gauge -->
+            <div class="gauge-card">
+                <h3><i class="fas fa-tachometer-alt"></i> System Risk Level</h3>
+                <div class="risk-gauge" id="riskGauge">
+                    <div class="gauge-fill"></div>
+                    <div class="gauge-label">MONITORING</div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <button class="fab" onclick="refreshData()" title="Refresh data (Ctrl+R)">
+        <i class="fas fa-sync-alt"></i>
+    </button>
+
+    <script src="{{ url_for('static', filename='main.js') }}"></script>
+    <script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</body>
+</html>
